@@ -795,7 +795,7 @@ mart.fact_logging_run          ← факт: один рейс = одна стр
 ### Быстрый старт
 
 ```bash
-git clone <repo_url> && cd <repo_dir>
+git clone https://github.com/KSA777ksa/gis-database-coursework.git && cd gis-database-coursework
 docker compose up -d
 ```
 
