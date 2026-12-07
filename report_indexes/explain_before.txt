@@ -1,0 +1,77 @@
+max_parallel_workers_per_gather = 2; work_mem = 4MB
+
+BENCH 1 — B-tree work_order(well_id): история ГИС скважины
+Sort  (cost=432.54..432.57 rows=12 width=83) (actual time=0.956..0.958 rows=16 loops=1)
+  Sort Key: o.plan_start_date
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=295
+  InitPlan 1 (returns $0)
+    ->  Limit  (cost=0.28..0.40 rows=1 width=4) (actual time=0.012..0.013 rows=1 loops=1)
+          Buffers: shared hit=3
+          ->  Index Scan using well_pkey on well  (cost=0.28..57.28 rows=460 width=4) (actual time=0.012..0.012 rows=1 loops=1)
+                Filter: (((well_purpose)::text = 'Добывающая'::text) AND ((well_status)::text = 'В работе'::text))
+                Rows Removed by Filter: 1
+                Buffers: shared hit=3
+  ->  Seq Scan on work_order o  (cost=0.00..431.93 rows=12 width=83) (actual time=0.052..0.949 rows=16 loops=1)
+        Filter: (well_id = $0)
+        Rows Removed by Filter: 11178
+        Buffers: shared hit=295
+Planning Time: 0.099 ms
+Execution Time: 0.974 ms
+
+BENCH 2 — составной run_curve(method_id, curve_quality): брак по методу МБК
+Aggregate  (cost=3493.69..3493.70 rows=1 width=40) (actual time=7.572..7.574 rows=1 loops=1)
+  Buffers: shared hit=1524
+  InitPlan 1 (returns $0)
+    ->  Seq Scan on logging_method  (cost=0.00..1.15 rows=1 width=4) (actual time=0.004..0.006 rows=1 loops=1)
+          Filter: ((method_code)::text = 'МБК'::text)
+          Rows Removed by Filter: 11
+          Buffers: shared hit=1
+  ->  Seq Scan on run_curve rc  (cost=0.00..3488.09 rows=593 width=12) (actual time=0.096..7.520 rows=230 loops=1)
+        Filter: ((method_id = $0) AND ((curve_quality)::text = 'Брак'::text))
+        Rows Removed by Filter: 130776
+        Buffers: shared hit=1524
+Planning Time: 0.109 ms
+Execution Time: 7.597 ms
+
+BENCH 3 — частичный logging_run(crew_id, started_at): брак бригады за 2026
+Aggregate  (cost=1192.65..1192.66 rows=1 width=40) (actual time=2.811..2.813 rows=1 loops=1)
+  Buffers: shared hit=737
+  InitPlan 1 (returns $0)
+    ->  Nested Loop  (cost=0.00..2.31 rows=1 width=4) (actual time=0.010..0.013 rows=1 loops=1)
+          Join Filter: (cr.contractor_id = c.contractor_id)
+          Buffers: shared hit=2
+          ->  Seq Scan on crew cr  (cost=0.00..1.23 rows=1 width=8) (actual time=0.006..0.007 rows=1 loops=1)
+                Filter: ((crew_code)::text = 'Бригада №14'::text)
+                Rows Removed by Filter: 17
+                Buffers: shared hit=1
+          ->  Seq Scan on contractor c  (cost=0.00..1.07 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=1)
+                Filter: ((contractor_name)::text = 'АО «Тверьгеофизика»'::text)
+                Rows Removed by Filter: 1
+                Buffers: shared hit=1
+  ->  Seq Scan on logging_run r  (cost=0.00..1190.22 rows=23 width=4) (actual time=2.350..2.789 rows=27 loops=1)
+        Filter: ((started_at >= '2026-01-01 00:00:00+05'::timestamp with time zone) AND (started_at < '2027-01-01 00:00:00+05'::timestamp with time zone) AND ((run_status)::text = ANY ('{Брак,"Принят частично"}'::text[])) AND (crew_id = $0))
+        Rows Removed by Filter: 22734
+        Buffers: shared hit=737
+Planning Time: 0.187 ms
+Execution Time: 2.837 ms
+
+BENCH 4 — BRIN logging_run(started_at): одна неделя июня 2025
+Aggregate  (cost=1076.88..1076.90 rows=1 width=72) (actual time=2.196..2.197 rows=1 loops=1)
+  Buffers: shared hit=735
+  ->  Seq Scan on logging_run  (cost=0.00..1076.41 rows=62 width=10) (actual time=1.717..2.180 rows=60 loops=1)
+        Filter: ((started_at >= '2025-06-01 00:00:00+05'::timestamp with time zone) AND (started_at < '2025-06-08 00:00:00+05'::timestamp with time zone))
+        Rows Removed by Filter: 22701
+        Buffers: shared hit=735
+Planning Time: 0.080 ms
+Execution Time: 2.218 ms
+
+BENCH 5 — GIN по заключениям ОТК: упоминания прихвата
+Aggregate  (cost=6709.96..6709.97 rows=1 width=16) (actual time=46.219..46.220 rows=1 loops=1)
+  Buffers: shared hit=735
+  ->  Seq Scan on logging_run  (cost=0.00..6709.76 rows=26 width=8) (actual time=0.132..46.170 rows=330 loops=1)
+        Filter: ((qc_note IS NOT NULL) AND (to_tsvector('russian'::regconfig, qc_note) @@ '''прихват'''::tsquery))
+        Rows Removed by Filter: 22431
+        Buffers: shared hit=735
+Planning Time: 0.074 ms
+Execution Time: 46.240 ms

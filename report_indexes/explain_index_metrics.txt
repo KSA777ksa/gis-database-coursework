@@ -1,0 +1,50 @@
+relname       |heap   |indexes|total  |
+--------------+-------+-------+-------+
+run_curve     |12 MB  |4992 kB|17 MB  |
+logging_run   |5880 kB|1960 kB|7880 kB|
+planned_method|2360 kB|1304 kB|3696 kB|
+work_order    |2336 kB|1120 kB|3488 kB|
+well          |128 kB |96 kB  |248 kB |
+
+indexrelname                  |size   |idx_scan|idx_tup_read|idx_tup_fetch|
+------------------------------+-------+--------+------------+-------------+
+ix_run_curve_method_quality   |928 kB |       2|         460|            0|
+ix_run_qc_note_gin            |336 kB |       2|         660|            0|
+ix_work_order_well            |112 kB |       2|          32|           32|
+ix_run_defect_crew_time       |112 kB |       2|          54|            0|
+well_pkey                     |40 kB  |       2|           4|            4|
+ix_run_started_brin           |24 kB  |       2|        1280|            0|
+run_curve_pkey                |4064 kB|       0|           0|            0|
+planned_method_pkey           |1304 kB|       0|           0|            0|
+uq_run_no                     |944 kB |       0|           0|            0|
+work_order_order_no_key       |744 kB |       0|           0|            0|
+logging_run_pkey              |520 kB |       0|           0|            0|
+work_order_pkey               |264 kB |       0|           0|            0|
+uq_well                       |56 kB  |       0|           0|            0|
+uq_tool                       |16 kB  |       0|           0|            0|
+logging_method_pkey           |16 kB  |       0|           0|            0|
+logging_method_method_code_key|16 kB  |       0|           0|            0|
+logging_tool_pkey             |16 kB  |       0|           0|            0|
+field_field_name_key          |16 kB  |       0|           0|            0|
+field_field_code_key          |16 kB  |       0|           0|            0|
+well_pad_pkey                 |16 kB  |       0|           0|            0|
+uq_pad                        |16 kB  |       0|           0|            0|
+formation_pkey                |16 kB  |       0|           0|            0|
+uq_formation                  |16 kB  |       0|           0|            0|
+contractor_pkey               |16 kB  |       0|           0|            0|
+contractor_contractor_name_key|16 kB  |       0|           0|            0|
+contractor_inn_key            |16 kB  |       0|           0|            0|
+crew_pkey                     |16 kB  |       0|           0|            0|
+uq_crew                       |16 kB  |       0|           0|            0|
+field_pkey                    |16 kB  |       0|           0|            0|
+
+corr_started_at   |corr_cost_rub     |
+------------------+------------------+
+0.9973303092384423|0.0007398326231303|
+
+run_status     |runs |pct  |
+---------------+-----+-----+
+Принят         |19773|86.87|
+Брак           | 1498| 6.58|
+Принят частично| 1480| 6.50|
+В работе       |   10| 0.04|

@@ -1,0 +1,25 @@
+indexrelname        |size  |
+--------------------+------+
+ix_run_started_brin |24 kB |
+ix_run_started_btree|464 kB|
+
+QUERY PLAN                                                                                                                                                    Aggregate  (cost=11.84..11.85 rows=1 width=40) (actual time=0.053..0.054 rows=1 loops=1)
+  Buffers: shared hit=3 read=2
+  ->  Index Scan using ix_run_started_btree on logging_run  (cost=0.29..11.53 rows=62 width=6) (actual time=0.017..0.029 rows=60 loops=1)
+        Index Cond: ((started_at >= '2025-06-01 00:00:00+05'::timestamp with time zone) AND (started_at < '2025-06-08 00:00:00+05'::timestamp with time zone))
+        Buffers: shared hit=3 read=2
+Planning:
+  Buffers: shared hit=33 read=1
+Planning Time: 0.297 ms
+Execution Time: 0.079 ms
+
+QUERY PLAN                                                                                                      Aggregate  (cost=1076.78..1076.79 rows=1 width=8) (actual time=3.941..3.942 rows=1 loops=1)
+  Buffers: shared hit=735
+  ->  Seq Scan on logging_run  (cost=0.00..1076.41 rows=147 width=0) (actual time=0.067..3.929 rows=165 loops=1)
+        Filter: ((cost_rub >= '240000'::numeric) AND (cost_rub <= '245000'::numeric))
+        Rows Removed by Filter: 22596
+        Buffers: shared hit=735
+Planning:
+  Buffers: shared hit=24
+Planning Time: 0.172 ms
+Execution Time: 3.957 ms
