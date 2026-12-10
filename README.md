@@ -53,9 +53,9 @@
 | :-: | :--- | :--- | :--- |
 | 1 | `field` | Месторождение — верхний уровень иерархии | $1 \to M$ `well_pad`, `formation` |
 | 2 | `well_pad` | Кустовая площадка | $1 \to M$ `well` |
-| 3 | `formation` | Пласт (стратиграфический объект) | $1 \to M$ `well` (текущий объект эксплуатации) |
+| 3 | `formation` | Пласт (стратиграфический объект) | $0..1 \to M$ `well` (текущий объект эксплуатации; у скважины пласт может отсутствовать) |
 | 4 | `well` | Скважина — объект исследования | $1 \to M$ `work_order` |
-| 5 | `contractor` | Сервисная организация | $1 \to M$ `crew`, `logging_tool` |
+| 5 | `contractor` | Сервисная организация | $1 \to M$ `crew`, `logging_tool`; $0..1 \to M$ `work_order` (плановый исполнитель) |
 | 6 | `crew` | Партия / бригада | $1 \to M$ `logging_run` |
 | 7 | `logging_tool` | Прибор / комплекс аппаратуры | $1 \to M$ `logging_run` |
 | 8 | `logging_method` | Метод ГИС (справочник) | $1 \to M$ `planned_method`, `run_curve` |
@@ -106,30 +106,31 @@ erDiagram
 
 ### 3.2 Логическая модель данных (ЛМД)
 
-Ключевые атрибуты: первичные (PK), внешние (FK), уникальные (UK) ключи.
+Ключевые атрибуты: первичные (PK), внешние (FK), уникальные (UK) ключи. Составные UNIQUE помечены маркером `UK` на каждой из входящих колонок.
 
 ```mermaid
 erDiagram
     FIELD {
         int field_id PK
-        varchar field_name
-        varchar field_code
+        varchar field_name UK
+        varchar field_code UK
         varchar region
         varchar license_holder
         smallint discovery_year
+        boolean is_active
     }
     WELL_PAD {
         int pad_id PK
-        int field_id FK
-        varchar pad_no
+        int field_id FK, UK
+        varchar pad_no UK
         smallint cdng_no
         numeric latitude
         numeric longitude
     }
     FORMATION {
         int formation_id PK
-        int field_id FK
-        varchar formation_code
+        int field_id FK, UK
+        varchar formation_code UK
         varchar formation_name
         varchar strat_system
         boolean is_reservoir
@@ -137,9 +138,9 @@ erDiagram
     }
     WELL {
         int well_id PK
-        int pad_id FK
+        int pad_id FK, UK
         int current_formation_id FK
-        varchar well_no
+        varchar well_no UK
         varchar well_purpose
         varchar well_status
         varchar trajectory_type
@@ -149,15 +150,16 @@ erDiagram
     }
     CONTRACTOR {
         int contractor_id PK
-        varchar contractor_name
-        varchar inn
+        varchar contractor_name UK
+        varchar inn UK
         boolean is_internal
         varchar base_region
+        boolean is_active
     }
     CREW {
         int crew_id PK
-        int contractor_id FK
-        varchar crew_code
+        int contractor_id FK, UK
+        varchar crew_code UK
         varchar crew_type
         varchar chief_name
         varchar base_city
@@ -166,8 +168,8 @@ erDiagram
     LOGGING_TOOL {
         int tool_id PK
         int contractor_id FK
-        varchar tool_model
-        varchar serial_no
+        varchar tool_model UK
+        varchar serial_no UK
         varchar tool_kind
         smallint outer_diameter_mm
         smallint max_temp_c
@@ -178,7 +180,7 @@ erDiagram
     }
     LOGGING_METHOD {
         int method_id PK
-        varchar method_code
+        varchar method_code UK
         varchar method_name
         varchar physical_field
         varchar measured_unit
@@ -187,7 +189,7 @@ erDiagram
     }
     WORK_ORDER {
         bigint order_id PK
-        varchar order_no
+        varchar order_no UK
         int well_id FK
         int planned_contractor_id FK
         varchar order_purpose
@@ -207,17 +209,17 @@ erDiagram
     }
     LOGGING_RUN {
         bigint run_id PK
-        bigint order_id FK
+        bigint order_id FK, UK
         int crew_id FK
         int tool_id FK
-        smallint run_no
+        smallint run_no UK
         varchar run_type
         varchar hole_condition
         timestamptz started_at
         timestamptz finished_at
         numeric depth_from_m
         numeric depth_to_m
-        numeric recorded_m "GENERATED"
+        numeric recorded_m
         numeric npt_hours
         varchar run_status
         varchar defect_reason
@@ -255,9 +257,18 @@ erDiagram
     LOGGING_METHOD ||--o{ RUN_CURVE : "method_id"
 ```
 
+**Составные уникальные ключи (естественные ключи предметной области):**
+
+* `uq_pad (field_id, pad_no)` — номер куста уникален в пределах месторождения;
+* `uq_formation (field_id, formation_code)` — индекс пласта уникален в пределах месторождения;
+* `uq_well (pad_id, well_no)` — номер скважины уникален на кустовой площадке;
+* `uq_crew (contractor_id, crew_code)` — код партии/бригады уникален у подрядчика;
+* `uq_tool (tool_model, serial_no)` — серийный номер прибора уникален в рамках модели;
+* `uq_run_no (order_id, run_no)` — порядковый номер рейса уникален в пределах заказ-наряда.
+
 ### 3.3 Физическая модель данных (ФМД)
 
-Физическая реализация в PostgreSQL 15 со всеми типами данных и ограничениями.
+Физическая реализация в PostgreSQL 15 со всеми типами данных и ограничениями. Составные UNIQUE помечены UK на обеих колонках, имя ограничения — в комментарии.
 
 ```mermaid
 erDiagram
@@ -272,16 +283,16 @@ erDiagram
     }
     WELL_PAD {
         int pad_id PK "IDENTITY"
-        int field_id FK "RESTRICT"
-        varchar pad_no "NOT NULL"
+        int field_id FK, UK "RESTRICT"
+        varchar pad_no UK "NOT NULL; uq_pad(field_id, pad_no)"
         smallint cdng_no "CHECK 1..30"
         numeric latitude "CHECK -90..90"
         numeric longitude "CHECK -180..180"
     }
     FORMATION {
         int formation_id PK "IDENTITY"
-        int field_id FK "RESTRICT"
-        varchar formation_code "NOT NULL"
+        int field_id FK, UK "RESTRICT"
+        varchar formation_code UK "NOT NULL; uq_formation(field_id, formation_code)"
         varchar formation_name "NOT NULL"
         varchar strat_system "NOT NULL"
         boolean is_reservoir "DEFAULT true"
@@ -289,9 +300,9 @@ erDiagram
     }
     WELL {
         int well_id PK "IDENTITY"
-        int pad_id FK "RESTRICT"
+        int pad_id FK, UK "RESTRICT"
         int current_formation_id FK "SET NULL"
-        varchar well_no "CHECK btrim <> ''"
+        varchar well_no UK "CHECK btrim <> ''; uq_well(pad_id, well_no)"
         varchar well_purpose "CHECK IN 6 values"
         varchar well_status "CHECK IN 6 values"
         varchar trajectory_type "CHECK IN 3 values"
@@ -309,8 +320,8 @@ erDiagram
     }
     CREW {
         int crew_id PK "IDENTITY"
-        int contractor_id FK "RESTRICT"
-        varchar crew_code "NOT NULL"
+        int contractor_id FK, UK "RESTRICT"
+        varchar crew_code UK "NOT NULL; uq_crew(contractor_id, crew_code)"
         varchar crew_type "CHECK IN 3 values"
         varchar chief_name "NOT NULL"
         varchar base_city "NOT NULL"
@@ -319,15 +330,15 @@ erDiagram
     LOGGING_TOOL {
         int tool_id PK "IDENTITY"
         int contractor_id FK "RESTRICT"
-        varchar tool_model "NOT NULL"
-        varchar serial_no "NOT NULL"
+        varchar tool_model UK "NOT NULL"
+        varchar serial_no UK "NOT NULL; uq_tool(tool_model, serial_no)"
         varchar tool_kind "CHECK IN 9 values"
         smallint outer_diameter_mm "CHECK 20..200"
         smallint max_temp_c "CHECK 0..300"
         smallint max_pressure_mpa "CHECK > 0"
         date calibration_date "NOT NULL"
         date calibration_due_date "CHECK > calibration_date"
-        varchar tool_status "CHECK IN 4 values"
+        varchar tool_status "DEFAULT 'В работе'; CHECK IN 4 values"
     }
     LOGGING_METHOD {
         int method_id PK "IDENTITY"
@@ -348,7 +359,7 @@ erDiagram
         date plan_start_date "NOT NULL"
         date plan_end_date "CHECK >= plan_start_date"
         numeric planned_cost_rub "CHECK >= 0"
-        varchar order_status "CHECK IN 5 values"
+        varchar order_status "DEFAULT 'Создан'; CHECK IN 5 values"
         timestamptz created_at "DEFAULT now()"
     }
     PLANNED_METHOD {
@@ -360,18 +371,18 @@ erDiagram
     }
     LOGGING_RUN {
         bigint run_id PK "IDENTITY"
-        bigint order_id FK "RESTRICT"
+        bigint order_id FK, UK "RESTRICT"
         int crew_id FK "RESTRICT"
         int tool_id FK "RESTRICT"
-        smallint run_no "CHECK > 0"
+        smallint run_no UK "CHECK > 0; uq_run_no(order_id, run_no)"
         varchar run_type "CHECK IN 4 values"
         varchar hole_condition "CHECK IN 2 values"
         timestamptz started_at "NOT NULL"
         timestamptz finished_at "CHECK > started_at"
         numeric depth_from_m "CHECK >= 0"
-        numeric depth_to_m "CHECK > depth_from_m"
+        numeric depth_to_m "CHECK > depth_from_m AND < 12000"
         numeric recorded_m "GENERATED STORED"
-        numeric npt_hours "CHECK >= 0"
+        numeric npt_hours "DEFAULT 0; CHECK >= 0"
         varchar run_status "CHECK IN 4 values"
         varchar defect_reason "CHECK IN 8 values"
         text qc_note "nullable"
@@ -388,9 +399,8 @@ erDiagram
         numeric depth_to_m "CHECK > depth_from_m"
         numeric sample_step_m "CHECK > 0"
         int point_count "CHECK > 0"
-        varchar curve_quality "CHECK IN 3 values"
+        varchar curve_quality "DEFAULT 'Годен'; CHECK IN 3 values"
     }
-
     FIELD ||--o{ WELL_PAD : "field_id"
     FIELD ||--o{ FORMATION : "field_id"
     WELL_PAD ||--o{ WELL : "pad_id"
@@ -465,10 +475,12 @@ erDiagram
 | Таблица | Куча | Индексы | Итого |
 | :--- | :--- | :--- | :--- |
 | `run_curve` | 12 MB | 4 992 kB | 17 MB |
-| `logging_run` | 5 880 kB | 1 960 kB | 7 880 kB |
+| `logging_run` | 5 880 kB | 1 936 kB | 7 880 kB |
 | `planned_method` | 2 360 kB | 1 304 kB | 3 696 kB |
 | `work_order` | 2 336 kB | 1 120 kB | 3 488 kB |
 | `well` | 128 kB | 96 kB | 248 kB |
+
+«Итого» снято через `pg_total_relation_size` и включает, помимо кучи и индексов, TOAST — служебную таблицу длинных значений с собственным индексом (24–64 kB).
 
 #### Ключевые бизнес-ограничения (не выражаемые FK)
 
