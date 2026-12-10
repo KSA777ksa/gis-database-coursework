@@ -12,7 +12,7 @@ SELECT (SELECT count(*) FROM mart.fact_logging_run)        AS fact_rows,
        (SELECT round(sum(cost_rub)) FROM mart.fact_logging_run)   AS fact_cost,
        (SELECT round(sum(cost_rub)) FROM gis.logging_run)         AS oltp_cost;
 
--- М2. Сколько версий у скважин (ожидаем 1–3 версии, ~40% многоверсионных)
+-- М2. Сколько версий у скважин (ожидаем 1–4 версии, ~98.7% многоверсионных)
 SELECT version_no, count(*) AS wells FROM mart.dim_well GROUP BY 1 ORDER BY 1;
 
 -- М3. Точка во времени: фонд на 01.01.2023 против текущего.
